@@ -52,7 +52,11 @@ Keep keys on your server. Give each integration only the scopes it needs.
 
 ## CI and releases
 
-The CI and release workflow files are in [ci/](ci). They move into `.github/workflows` once a maintainer with the GitHub `workflow` scope commits them. Release steps are listed in the platform publishing guide.
+The CI and release workflows are in [.github/workflows](.github/workflows). Pull requests and manual runs of the Release workflow only build and verify packages.
+
+- `py-v<version>` publishes the Python `bindvo` package to PyPI using trusted publishing.
+- `npm-v<version>` publishes the TypeScript SDK and CLI to npm when `NPM_TOKEN` is configured.
+- `v<version>` releases both. npm publishing is skipped if `NPM_TOKEN` is missing.
 
 ## Development
 

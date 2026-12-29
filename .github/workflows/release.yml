@@ -1,0 +1,207 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+      - 'py-v*.*.*'
+      - 'npm-v*.*.*'
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    outputs:
+      npm_token_available: ${{ steps.npm-token.outputs.available }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          if test -f package-lock.json; then npm ci --legacy-peer-deps; else npm install; fi
+          npm run openapi:validate
+          npm run sdk:check
+          npm run build --workspaces
+          npm test --workspaces
+      - working-directory: packages/python
+        run: |
+          rm -rf dist
+          python -m pip install . pytest build twine
+          python -m pytest
+          python -m build
+          python -m twine check dist/*
+      - name: Verify Python distribution metadata
+        working-directory: packages/python
+        run: |
+          python - <<'PY'
+          import email
+          import os
+          import tarfile
+          import tomllib
+          import zipfile
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          version = project["version"]
+          assert project["name"] == "bindvo", project["name"]
+          expected = {f"bindvo-{version}-py3-none-any.whl", f"bindvo-{version}.tar.gz"}
+          files = list(Path("dist").iterdir())
+          assert {p.name for p in files} == expected, files
+          with zipfile.ZipFile(f"dist/bindvo-{version}-py3-none-any.whl") as wheel:
+              wheel_meta = email.message_from_bytes(wheel.read(f"bindvo-{version}.dist-info/METADATA"))
+          with tarfile.open(f"dist/bindvo-{version}.tar.gz") as sdist:
+              sdist_meta = email.message_from_bytes(sdist.extractfile(f"bindvo-{version}/PKG-INFO").read())
+          for meta in (wheel_meta, sdist_meta):
+              assert (meta["Name"], meta["Version"]) == ("bindvo", version), (meta["Name"], meta["Version"])
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              tag = os.environ["GITHUB_REF_NAME"]
+              if tag.startswith("py-v") or tag.startswith("v"):
+                  assert tag in (f"py-v{version}", f"v{version}"), (tag, version)
+          PY
+      - name: Check npm versions and package archives
+        run: |
+          version=$(node -p "require('./packages/sdk/package.json').version")
+          test "$version" = "$(node -p "require('./packages/cli/package.json').version")"
+          if test "$GITHUB_REF_TYPE" = tag; then
+            case "$GITHUB_REF_NAME" in
+              npm-v*) test "npm-v$version" = "$GITHUB_REF_NAME" ;;
+              v*)
+                test "v$version" = "$GITHUB_REF_NAME"
+                test "$version" = "$(python -c 'from importlib.metadata import version; print(version("bindvo"))')"
+                ;;
+              py-v*) ;;
+              *) echo "Unsupported release tag: $GITHUB_REF_NAME"; exit 1 ;;
+            esac
+          fi
+          mkdir archives
+          npm pack --workspaces --pack-destination archives
+          npm publish --dry-run --access public "./archives/bindvo-sdk-$version.tgz"
+          npm publish --dry-run --access public "./archives/bindvo-$version.tgz"
+          cp packages/python/dist/* archives/
+      - name: Check npm publishing configuration
+        id: npm-token
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if test -n "$NODE_AUTH_TOKEN"; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "NPM_TOKEN is not configured; npm publishing will be skipped."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: archives/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-packages
+          path: packages/python/dist/*
+          if-no-files-found: error
+
+  github-release:
+    needs: dry-run
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: archives
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" archives/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+
+  pypi:
+    needs: dry-run
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'py-v'))
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-packages
+          path: dist
+      - name: Allow only the bindvo Python distributions
+        run: |
+          python3 -c '
+          import tarfile, zipfile, email
+          from pathlib import Path
+          files = sorted(Path("dist").iterdir())
+          assert len(files) == 2, files
+          kinds = set()
+          for p in files:
+              assert p.is_file() and p.name.startswith("bindvo-"), p
+              if p.name.endswith(".whl"):
+                  kinds.add("wheel")
+                  with zipfile.ZipFile(p) as z:
+                      names = [n for n in z.namelist() if n.count("/") == 1 and n.endswith(".dist-info/METADATA")]
+                      assert len(names) == 1
+                      meta = email.message_from_bytes(z.read(names[0]))
+              elif p.name.endswith(".tar.gz"):
+                  kinds.add("sdist")
+                  with tarfile.open(p) as t:
+                      names = [n for n in t.getnames() if n.count("/") == 1 and n.endswith("/PKG-INFO")]
+                      assert len(names) == 1
+                      meta = email.message_from_bytes(t.extractfile(names[0]).read())
+              else:
+                  raise SystemExit(f"Unexpected Python distribution: {p}")
+              assert meta["Name"] == "bindvo", meta["Name"]
+          assert kinds == {"wheel", "sdist"}, kinds
+          '
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  npm:
+    needs: dry-run
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'npm-v')) && needs.dry-run.outputs.npm_token_available == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Report missing npm token
+        if: env.NODE_AUTH_TOKEN == ''
+        run: echo "NPM_TOKEN is not configured; skipping npm publishing."
+      - if: env.NODE_AUTH_TOKEN != ''
+        uses: actions/checkout@v4
+      - if: env.NODE_AUTH_TOKEN != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - if: env.NODE_AUTH_TOKEN != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: archives
+      - name: Publish npm packages
+        if: env.NODE_AUTH_TOKEN != ''
+        run: |
+          npm publish --provenance --access public ./archives/bindvo-sdk-*.tgz
+          npm publish --provenance --access public ./archives/bindvo-[0-9]*.tgz
