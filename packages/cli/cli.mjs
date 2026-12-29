@@ -54,13 +54,19 @@ function yaml(value, indent = "") {
   }).join("\n");
 }
 
+const collectionKeys = new Set(["carriers", "keys", "webhooks", "deliveries", "entries", "connections", "network", "contracts", "contractRequests", "transactions", "leads", "orders", "disputes", "members", "data", "items"]);
+
 function print(value) {
   if (format === "json") return console.log(JSON.stringify(value));
   if (format === "yaml") return console.log(yaml(JSON.parse(JSON.stringify(value))));
   if (typeof value === "string") return console.log(value);
-  const rows = Array.isArray(value) ? value : Object.values(value).find(Array.isArray);
-  if (rows?.length && rows.every(row => row && typeof row === "object")) {
-    console.table(rows);
+  const isRecord = row => row && typeof row === "object";
+  const rows = Array.isArray(value) ? value : (Object.entries(value).find(([k, v]) => collectionKeys.has(k) && Array.isArray(v)) ?? Object.entries(value).find(([, v]) => Array.isArray(v) && v.length && v.every(isRecord)) ?? [])[1];
+  if (Array.isArray(rows) && rows.length === 0) {
+    console.log("No records.");
+  } else if (rows?.length && rows.every(row => row && typeof row === "object")) {
+    console.table(rows.map(row => Object.fromEntries(Object.entries(row).map(([k, v]) =>
+      [k, v && typeof v === "object" ? JSON.stringify(v) : v]))));
     if (value.pagination?.next_cursor) console.log("Next cursor", value.pagination.next_cursor);
   } else console.table(value);
 }
