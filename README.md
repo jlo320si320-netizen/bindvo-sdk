@@ -50,6 +50,10 @@ with Client(os.environ["BINDVO_API_KEY"]) as client:
 
 Keep keys on your server. Give each integration only the scopes it needs.
 
+## CI and releases
+
+The CI and release workflow files are in [ci/](ci). They move into `.github/workflows` once a maintainer with the GitHub `workflow` scope commits them. Release steps are listed in the platform publishing guide.
+
 ## Development
 
 Use Node 24 and run `npm install`, `npm run openapi:validate`, `npm run sdk:check` and `npm test`.
