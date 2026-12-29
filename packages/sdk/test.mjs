@@ -230,3 +230,9 @@ test("nested collections iterate through cursor pages with the default version",
   for (const pages of [api.leads.iterateOrders(), api.leads.iterateDisputes(), api.webhooks.iterateDeliveries("x")])
     assert.deepEqual(await Array.fromAsync(pages), [true, false]);
 });
+
+test("public insurance directory exposes only listing fields", async () => {
+  const { partners } = await import("./dist/index.js");
+  assert.ok(partners.length);
+  for (const entry of partners) assert.deepEqual(Object.keys(entry), ["slug", "name", "category"]);
+});

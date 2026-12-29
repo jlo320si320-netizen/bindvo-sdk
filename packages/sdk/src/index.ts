@@ -2,6 +2,7 @@ import { endpoints } from "./generated/endpoints.js";
 import { defaultVersion, type Operations, type Pagination, type Scope, type ErrorCode } from "./generated/types.js";
 import { webCrypto } from "./webhooks.js";
 export { endpoints };
+export { partners } from "./generated/endpoints.js";
 export * from "./generated/types.js";
 export { verifyWebhookSignature, type SignatureOptions } from "./webhooks.js";
 
