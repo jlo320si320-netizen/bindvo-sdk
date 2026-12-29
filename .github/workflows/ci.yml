@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,7 +31,8 @@ jobs:
           node scripts/export-public-sdk.mjs "$RUNNER_TEMP/bindvo-sdk-export"
       - run: npm audit --audit-level=high
   python:
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) no longer provides Python 3.9.
+    runs-on: ${{ matrix.python == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       matrix:
         python: ['3.9', '3.13']
