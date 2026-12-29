@@ -3,9 +3,10 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, stat, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+const { version } = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
 const home = await mkdtemp(join(process.cwd(), ".cli-test-"));
 let base, status = 200, last, fixture;
 const history = [];
@@ -61,7 +62,7 @@ test("piped output defaults to JSON and filters reach the API", async () => {
     assert.equal(last.url, "/api/v1/" + path);
   }
   assert.match((await run("--help")).data,/login/);
-  assert.equal((await run("--version")).data,"1.0.0");
+  assert.equal((await run("--version")).data,version);
 });
 
 test("client configurations provide the public URL", async () => {
@@ -167,7 +168,7 @@ test("registry requests require an explicit update opt-in", async () => {
   };`;
   const env = { NODE_OPTIONS: "--import=data:text/javascript," + encodeURIComponent(mock) };
   const offline = await run("--version", "", "", env);
-  assert.equal(offline.data, "1.0.0");
+  assert.equal(offline.data, version);
   assert.equal(offline.stderr, "");
   for (const result of [await run("--version --check-update", "", "", env),
     await run("--version", "", "", { ...env, BINDVO_CHECK_UPDATES: "1" })]) {

@@ -2,66 +2,15 @@ from __future__ import annotations
 
 from typing import Any, Sequence, Callable, Generic, TypeVar
 
+from .generated import ENDPOINTS
+
 Result = TypeVar("Result")
 Pages = TypeVar("Pages")
 Data = dict[str, Any]
 
 OPERATIONS = {
-    "listCarriers": ("GET", "/api/v1/carriers"),
-    "requestCarrierQuote": ("POST", "/api/v1/carriers/{slug}/quote"),
-    "submitCredentials": ("POST", "/api/v1/credentials/verify"),
-    "getCredentialVerificationStatus": ("GET", "/api/v1/credentials/verify"),
-    "getProfile": ("GET", "/api/v1/profile"),
-    "listContractRequests": ("GET", "/api/v1/contracts"),
-    "createContractRequest": ("POST", "/api/v1/contracts"),
-    "getFeeLedger": ("GET", "/api/v1/ledger"),
-    "listVerifiedLeads": ("GET", "/api/v1/leads"),
-    "verifyLeadCandidate": ("POST", "/api/v1/leads/verify"),
-    "createLeadOrder": ("POST", "/api/v1/leads/orders"),
-    "listLeadOrders": ("GET", "/api/v1/leads/orders"),
-    "createLeadDispute": ("POST", "/api/v1/leads/disputes"),
-    "listLeadDisputes": ("GET", "/api/v1/leads/disputes"),
-    "getPartnerSession": ("GET", "/api/v1/auth/session"),
-    "startPartnerSession": ("POST", "/api/v1/auth/session"),
-    "endPartnerSession": ("DELETE", "/api/v1/auth/session"),
-    "recoverPartnerAccount": ("POST", "/api/v1/auth/recover"),
-    "getWorkspace": ("GET", "/api/v1/portal/workspace"),
-    "updateWorkspace": ("PATCH", "/api/v1/portal/workspace"),
-    "listConnections": ("GET", "/api/v1/portal/network"),
-    "createConnection": ("POST", "/api/v1/portal/network"),
-    "updateConnection": ("PATCH", "/api/v1/portal/network"),
-    "removeConnection": ("DELETE", "/api/v1/portal/network"),
-    "listMembers": ("GET", "/api/v1/portal/team"),
-    "addMember": ("POST", "/api/v1/portal/team"),
-    "updateMember": ("PATCH", "/api/v1/portal/team"),
-    "removeMember": ("DELETE", "/api/v1/portal/team"),
-    "removeRule": ("DELETE", "/api/v1/portal/leads/packets"),
-    "listPackets": ("GET", "/api/v1/portal/leads/packets"),
-    "managePackets": ("POST", "/api/v1/portal/leads/packets"),
-    "listTransactions": ("GET", "/api/v1/portal/transactions"),
-    "recordTransaction": ("POST", "/api/v1/portal/transactions"),
-    "submitCoverageRequest": ("POST", "/api/v1/leads/intake"),
-    "receiveStripeEvent": ("POST", "/api/v1/webhooks/stripe"),
-    "requestContractBySlug": ("POST", "/api/v1/carriers/{slug}/contract"),
-    "health": ("GET", "/api/v1/health"),
-    "healthHead": ("HEAD", "/api/v1/health"),
-    "whiteLabelStatus": ("GET", "/api/v1/white-label"),
-    "listKeys": ("GET", "/api/v1/keys"),
-    "createKey": ("POST", "/api/v1/keys"),
-    "rotateKey": ("POST", "/api/v1/keys/{id}/rotate"),
-    "revokeKey": ("DELETE", "/api/v1/keys/{id}"),
-    "listAuditLogs": ("GET", "/api/v1/audit-logs"),
-    "deleteConnection": ("DELETE", "/api/v1/portal/network/{id}"),
-    "listWebhooks": ("GET", "/api/v1/webhooks"),
-    "createWebhook": ("POST", "/api/v1/webhooks"),
-    "getWebhook": ("GET", "/api/v1/webhooks/{id}"),
-    "updateWebhook": ("PATCH", "/api/v1/webhooks/{id}"),
-    "deleteWebhook": ("DELETE", "/api/v1/webhooks/{id}"),
-    "rotateWebhookSecret": ("POST", "/api/v1/webhooks/{id}/rotate-secret"),
-    "testWebhook": ("POST", "/api/v1/webhooks/{id}/test"),
-    "listDeliveries": ("GET", "/api/v1/webhooks/{id}/deliveries"),
-    "redeliver": ("POST", "/api/v1/webhooks/{id}/deliveries/{deliveryId}/redeliver"),
-    "dispatchWebhooks": ("POST", "/api/v1/internal/webhooks/dispatch"),
+    operation: (endpoint["method"], endpoint["path"])
+    for operation, endpoint in ENDPOINTS.items()
 }
 
 

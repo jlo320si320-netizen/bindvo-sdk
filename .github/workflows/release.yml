@@ -6,6 +6,11 @@ on:
       - 'py-v*.*.*'
       - 'npm-v*.*.*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a matching release tag (includes npm for dispatched py-v tags)
+        type: boolean
+        default: false
   pull_request:
 
 permissions:
@@ -21,6 +26,7 @@ jobs:
   dry-run:
     runs-on: ubuntu-latest
     outputs:
+      publish: ${{ steps.release.outputs.publish }}
       npm_token_available: ${{ steps.npm-token.outputs.available }}
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +88,11 @@ jobs:
                 test "v$version" = "$GITHUB_REF_NAME"
                 test "$version" = "$(python -c 'from importlib.metadata import version; print(version("bindvo"))')"
                 ;;
-              py-v*) ;;
+              py-v*)
+                if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.publish }}" == true ]]; then
+                  test "py-v$version" = "$GITHUB_REF_NAME"
+                fi
+                ;;
               *) echo "Unsupported release tag: $GITHUB_REF_NAME"; exit 1 ;;
             esac
           fi
@@ -91,9 +101,17 @@ jobs:
           npm publish --dry-run --access public "./archives/bindvo-sdk-$version.tgz"
           npm publish --dry-run --access public "./archives/bindvo-$version.tgz"
           cp packages/python/dist/* archives/
+      - name: Authorize publishing for validated release tags
+        id: release
+        if: >-
+          github.repository == 'jlo320si320-netizen/bindvo-sdk' && github.ref_type == 'tag' &&
+          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^(py-|npm-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - name: Check npm publishing configuration
         id: npm-token
-        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk'
+        if: steps.release.outputs.publish == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -116,7 +134,7 @@ jobs:
 
   github-release:
     needs: dry-run
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk'
+    if: needs.dry-run.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -131,7 +149,7 @@ jobs:
 
   pypi:
     needs: dry-run
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'py-v'))
+    if: needs.dry-run.outputs.publish == 'true' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'py-v'))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -177,7 +195,7 @@ jobs:
 
   npm:
     needs: dry-run
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'jlo320si320-netizen/bindvo-sdk' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'npm-v')) && needs.dry-run.outputs.npm_token_available == 'true'
+    if: needs.dry-run.outputs.publish == 'true' && (startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'npm-v') || github.event_name == 'workflow_dispatch') && needs.dry-run.outputs.npm_token_available == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

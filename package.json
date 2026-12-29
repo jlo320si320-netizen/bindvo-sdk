@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p packages/sdk",
     "lint": "eslint --no-config-lookup --rule 'no-unused-vars:error' --rule 'no-unreachable:error' scripts packages/cli/*.mjs packages/cli/bin packages/sdk/*.mjs",
     "build": "npm run build --workspaces",
-    "test": "npm test --workspaces",
+    "test": "node --test scripts/sync.test.mjs && npm test --workspaces",
     "sdk:generate": "node scripts/generate-sdk.mjs",
     "sdk:check": "node scripts/generate-sdk.mjs --check",
     "openapi:validate": "node scripts/validate-openapi.mjs"

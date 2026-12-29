@@ -21,7 +21,7 @@ def test_operation_parity():
         op["operationId"]: (method.upper(), path)
         for path, methods in json.loads(spec.read_text())["paths"].items()
         for method, op in methods.items()
-        if method in {"get", "head", "post", "put", "patch", "delete"}
+        if method in {"get", "head", "post", "put", "patch", "delete", "options", "trace"}
     }
 
 

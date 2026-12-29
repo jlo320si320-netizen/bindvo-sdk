@@ -1,0 +1,98 @@
+name: Weekly SDK sync
+on:
+  schedule:
+    # Monday 9 PM EST. During daylight saving time this runs at 10 PM EDT.
+    - cron: "0 2 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: weekly-sdk-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'jlo320si320-netizen/bindvo-sdk' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check for interrupted release dispatch
+        id: recover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./packages/sdk/package.json').version")
+          tag="py-v$version"
+          if [[ "$(git log -1 --format=%s)" == "Sync Bindvo SDK $tag" &&
+                "$(git log -1 --format=%ae)" == '41898282+github-actions[bot]@users.noreply.github.com' ]]; then
+            sha=$(git rev-parse HEAD)
+            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$sha"
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?head_sha=$sha&event=workflow_dispatch" --jq .total_count)
+            if [[ "$count" == 0 ]]; then
+              # Workflow history can expire while the release still exists.
+              released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+              if ! grep -Fxq "$tag" <<< "$released"; then
+                echo "tag=$tag" >> "$GITHUB_OUTPUT"
+              fi
+            fi
+          fi
+      - name: Refresh SDK snapshots
+        id: refresh
+        if: steps.recover.outputs.tag == ''
+        run: |
+          npm ci --legacy-peer-deps
+          node scripts/sync.mjs
+          git add -- openapi.json carriers.json packages/sdk/src/generated/{types,endpoints}.ts packages/python/src/bindvo/generated.py
+          if git diff --cached --quiet; then
+            echo "SDK is current."
+            exit 0
+          fi
+          version=$(node scripts/bump-version.mjs)
+          git add -- README.md package-lock.json packages/{cli,sdk}/{README.md,package.json} \
+            packages/cli/cli.mjs packages/sdk/src/index.ts \
+            packages/python/{pyproject.toml,src/bindvo/__init__.py}
+          echo "tag=py-v$version" >> "$GITHUB_OUTPUT"
+      - name: Validate changed packages
+        if: steps.refresh.outputs.tag
+        run: |
+          npm ci --legacy-peer-deps
+          npm run openapi:validate
+          npm run sdk:check
+          npm run typecheck
+          npm run lint
+          npm run build
+          npm test
+          cd packages/python
+          python -m pip install . pytest build twine
+          python -m pytest
+          python -m build
+          python -m twine check dist/*
+      - name: Push main and tag together
+        if: steps.refresh.outputs.tag
+        env:
+          TAG: ${{ steps.refresh.outputs.tag }}
+        run: |
+          git diff --cached --quiet -- .github/workflows
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync Bindvo SDK $TAG"
+          git push --atomic origin HEAD:refs/heads/main "HEAD:refs/tags/$TAG"
+      - name: Dispatch release on the tag
+        if: steps.refresh.outputs.tag || steps.recover.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.refresh.outputs.tag || steps.recover.outputs.tag }}
+        run: gh workflow run release.yml --ref "$TAG" -f publish=true

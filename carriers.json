@@ -1,0 +1,27 @@
+[
+  {
+    "slug": "annuity-provider-desk",
+    "name": "Annuities",
+    "category": "Annuities"
+  },
+  {
+    "slug": "health-aca-medicare-desk",
+    "name": "Health / ACA / Medicare",
+    "category": "Health/ACA/Medicare"
+  },
+  {
+    "slug": "life-desk",
+    "name": "Life",
+    "category": "Life"
+  },
+  {
+    "slug": "property-casualty-provider-desk",
+    "name": "Property & casualty",
+    "category": "P&C"
+  },
+  {
+    "slug": "securities-investment-desk",
+    "name": "Securities / investments",
+    "category": "Securities/Investments"
+  }
+]
