@@ -1,0 +1,23 @@
+{
+  "name": "bindvo-workspaces",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "packages/sdk",
+    "packages/cli"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p packages/sdk",
+    "lint": "eslint --no-config-lookup --rule 'no-unused-vars:error' --rule 'no-unreachable:error' scripts packages/cli/*.mjs packages/cli/bin packages/sdk/*.mjs",
+    "build": "npm run build --workspaces",
+    "test": "npm test --workspaces",
+    "sdk:generate": "node scripts/generate-sdk.mjs",
+    "sdk:check": "node scripts/generate-sdk.mjs --check",
+    "openapi:validate": "node scripts/validate-openapi.mjs"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^12.1.0",
+    "typescript": "^5.8.0",
+    "eslint": "^10.17.0"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "@bindvo/sdk",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc && tsc --module commonjs --outDir dist/cjs && node build.mjs",
+    "test": "npm run build && node --test test.mjs",
+    "prepack": "npm run build",
+    "smoke": "npm run build && node smoke.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  },
+  "description": "Bindvo insurance distribution API TypeScript client",
+  "license": "MIT",
+  "homepage": "https://bindvo.com/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jlo320si320-netizen/bindvo-sdk.git",
+    "directory": "packages/sdk"
+  },
+  "keywords": [
+    "bindvo",
+    "insurance",
+    "api",
+    "sdk"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false
+}

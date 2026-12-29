@@ -1,0 +1,41 @@
+{
+  "name": "bindvo",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "bindvo": "bin/bindvo.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "CHANGELOG.md"
+  ],
+  "devDependencies": {
+    "@bindvo/sdk": "1.0.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test test.mjs",
+    "prepack": "npm run build"
+  },
+  "description": "Bindvo insurance distribution API command line tools",
+  "license": "MIT",
+  "homepage": "https://bindvo.com/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jlo320si320-netizen/bindvo-sdk.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "bindvo",
+    "insurance",
+    "api",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
